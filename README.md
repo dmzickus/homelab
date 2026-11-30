@@ -29,6 +29,7 @@ Tailscale connects everything across the two locations. Public-facing services g
 - [`tools/`](tools): the script that exports configs from the live hosts with secrets stripped
 
 ## Related
+- [home-assistant-config](https://github.com/dmzickus/home-assistant-config): the live Home Assistant config (automations, scripts, dashboards), exported nightly from HA itself
 - [homelab-ops](https://github.com/dmzickus/homelab-ops): a Claude-driven daily monitoring and maintenance agent for these machines
 - [embedded-projects](https://github.com/dmzickus/embedded-projects): firmware for the ESP32/ESP8266 devices Home Assistant talks to
 - Write-ups: [dylanzickus.com](https://dylanzickus.com)
