@@ -24,8 +24,7 @@ Tailscale connects everything across the two locations. Public-facing services g
   - **cloudflared**
 
   Configs and databases live on NVMe, regenerable caches and thumbnails on a separate HDD, and media on the pool.
-- [`nas-vm/scripts/`](nas-vm/scripts): maintenance jobs (photo backups, storage budget, nightly media tasks)
-- [`home-assistant/`](home-assistant): automations, scripts and dashboards, including a room-by-room light effects engine (rainbow, spooky and holiday) that snapshots and restores bulbs
+- [`nas-vm/scripts/`](nas-vm/scripts): maintenance jobs: photo backups, a library audit, and a storage budget that rotates unwatched media out automatically
 - [`deprecated/network-pi/`](deprecated/network-pi): the old Pi-hole + Unbound + Caddy DNS box, kept for reference (see its README for why it was retired)
 - [`tools/`](tools): the script that exports configs from the live hosts with secrets stripped
 
