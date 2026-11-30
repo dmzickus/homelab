@@ -1,0 +1,74 @@
+services:
+
+  # ─────────────────────────────────────────────
+  # Unbound — recursive DNS resolver
+  # Pi-hole forwards upstream queries here
+  # instead of a third-party like 8.8.8.8
+  # ─────────────────────────────────────────────
+  unbound:
+    image: mvance/unbound:latest
+    container_name: unbound
+    restart: unless-stopped
+    networks:
+      dns_net:
+        ipv4_address: 172.20.0.2
+    volumes:
+      - ./unbound/unbound.conf:/opt/unbound/etc/unbound/unbound.conf:ro
+
+  # ─────────────────────────────────────────────
+  # Pi-hole — DNS sinkhole + local DNS records
+  # Upstream: Unbound on port 5335
+  # ─────────────────────────────────────────────
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    restart: unless-stopped
+    depends_on:
+      - unbound
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8053:80/tcp"    # Pi-hole web UI on host port 8053
+    environment:
+      WEBPASSWORD: "${PIHOLE_PASSWORD}"
+      PIHOLE_DNS_: "172.20.0.2#53"   # Unbound container
+      DNSMASQ_LISTENING: "all"
+      VIRTUAL_HOST: "pihole.home.lan"
+    volumes:
+      - ./pihole/etc-pihole:/etc/pihole
+      - ./pihole/etc-dnsmasq.d:/etc/dnsmasq.d
+    networks:
+      dns_net:
+        ipv4_address: 172.20.0.3
+    cap_add:
+      - NET_ADMIN
+
+  # ─────────────────────────────────────────────
+  # Caddy — internal reverse proxy
+  # No HTTPS (self-signed suppressed via http://)
+  # Proxies all .home.lan services on port 80
+  # ─────────────────────────────────────────────
+  caddy:
+    image: caddy:latest
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      dns_net:
+        ipv4_address: 172.20.0.4
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  dns_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24

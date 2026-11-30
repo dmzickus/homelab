@@ -1,0 +1,5 @@
+.env
+appdata/
+*.bak*
+__pycache__/
+secrets.yaml

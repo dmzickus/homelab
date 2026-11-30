@@ -1,0 +1,20 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Pi-hole Local DNS Records
+# File: /etc/pihole/custom.list
+#
+# All *.home.lan names resolve to the Pi's IP where Caddy is running.
+# Caddy then proxies to the actual service host.
+#
+# Replace 192.168.X.X below with the STATIC IP of this Pi (the network Pi).
+# Set this reservation in your Eero app before deploying.
+# ─────────────────────────────────────────────────────────────────────────────
+
+192.168.X.X pihole.home.lan
+192.168.X.X jellyfin.home.lan
+192.168.X.X gitea.home.lan
+192.168.X.X homeassistant.home.lan
+192.168.X.X radarr.home.lan
+192.168.X.X sonarr.home.lan
+192.168.X.X prowlarr.home.lan
+192.168.X.X bazarr.home.lan
+192.168.X.X readarr.home.lan

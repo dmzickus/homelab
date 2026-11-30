@@ -1,0 +1,34 @@
+#!/bin/bash
+# Preroll review queue: downloads land in _review/ and only reach the rotation when approved.
+#   preroll-review                      list pending (numbered)
+#   preroll-review get feature ID...    queue YouTube IDs (folder: feature | seasonal/<season>)
+#   preroll-review approve 1 3 | all    move into the real folder
+#   preroll-review reject 2 4 | all     delete
+P=/srv/mergerfs/pool/data/media/prerolls; R=$P/_review
+YT=/opt/media-stack/bin/yt-dlp; DENO=/opt/media-stack/bin/deno
+mkdir -p "$R"
+list(){ mapfile -t F < <(cd "$R" && find . -type f -iname '*.mp4' | sed 's#^\./##' | sort); }
+case "$1" in
+  get)
+    dest=$2; shift 2
+    [[ "$dest" == feature || "$dest" == seasonal/* || "$dest" == ads || "$dest" == ads/* || "$dest" == coming-soon ]] || { echo "folder must be feature, coming-soon, ads, ads/<season> or seasonal/<season>"; exit 1; }
+    command -v ffmpeg >/dev/null || { echo "ffmpeg missing: sudo apt install ffmpeg"; exit 1; }
+    mkdir -p "$R/$dest"
+    for id in "$@"; do
+      "$YT" --js-runtimes "deno:$DENO" -q --no-warnings --no-playlist --no-mtime \
+        -f 'bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[height<=1080]' --merge-output-format mp4 \
+        -o "$R/$dest/%(title)s.%(ext)s" "https://youtu.be/$id" && echo "queued: $dest <- $id" || echo "FAILED: $id"
+    done ;;
+  approve|reject)
+    act=$1; shift; list
+    [ "$1" = all ] && set -- $(seq 1 ${#F[@]})
+    for n in "$@"; do
+      f=${F[$((n-1))]}; [ -z "$f" ] && { echo "no item $n"; continue; }
+      if [ "$act" = approve ]; then mkdir -p "$P/$(dirname "$f")" && mv "$R/$f" "$P/$f" && echo "approved: $f"
+      else rm "$R/$f" && echo "rejected: $f"; fi
+    done ;;
+  *)
+    list; [ ${#F[@]} -eq 0 ] && { echo "review queue empty"; exit 0; }
+    for i in "${!F[@]}"; do printf '%2d) %s\n' $((i+1)) "${F[$i]}"; done
+    echo; echo "watch at Y:\\prerolls\\_review, then: preroll-review approve 1 3 | all   /   reject 2 | all" ;;
+esac

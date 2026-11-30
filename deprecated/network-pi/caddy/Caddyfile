@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Caddy — Internal Reverse Proxy
+# Domain: *.home.lan  |  All HTTP (no TLS on .lan)
+#
+# Service map:
+#   pihole.home.lan     → this Pi (port 8053)
+#   jellyfin.home.lan   → Pi 5 IP
+#   gitea.home.lan      → Home server IP
+#   homeassistant.home.lan → HA device IP
+#   radarr.home.lan     → *arr host IP
+#   sonarr.home.lan     → *arr host IP
+#   prowlarr.home.lan   → *arr host IP
+#   bazarr.home.lan     → *arr host IP
+#   readarr.home.lan    → *arr host IP
+#
+# Update all IPs below to match your actual network addresses.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Global options — disable automatic HTTPS (not useful on .lan)
+{
+    auto_https off
+}
+
+# ── Pi-hole ──────────────────────────────────────────────────────────────────
+pihole.home.lan {
+    reverse_proxy localhost:8053
+}
+
+# ── Jellyfin (Pi 5) ──────────────────────────────────────────────────────────
+jellyfin.home.lan {
+    reverse_proxy 192.168.X.X:8096    # ← Replace with your Pi 5's IP
+}
+
+# ── Gitea (Home server — HP Z240) ────────────────────────────────────────────
+gitea.home.lan {
+    reverse_proxy 192.168.X.X:3000    # ← Replace with your home server's IP
+}
+
+# ── Home Assistant ────────────────────────────────────────────────────────────
+homeassistant.home.lan {
+    reverse_proxy 192.168.X.X:8123    # ← Replace with your HA device's IP
+}
+
+# ── *arr Stack ────────────────────────────────────────────────────────────────
+# All likely running on your Pi 5 or home server — adjust IPs accordingly
+
+radarr.home.lan {
+    reverse_proxy 192.168.X.X:7878    # ← Replace with *arr host IP
+}
+
+sonarr.home.lan {
+    reverse_proxy 192.168.X.X:8989
+}
+
+prowlarr.home.lan {
+    reverse_proxy 192.168.X.X:9696
+}
+
+bazarr.home.lan {
+    reverse_proxy 192.168.X.X:6767
+}
+
+readarr.home.lan {
+    reverse_proxy 192.168.X.X:8787
+}

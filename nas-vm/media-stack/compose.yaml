@@ -1,0 +1,277 @@
+# nas-vm media stack
+# Layout (TRaSH-style, single /data tree for hardlinks):
+#   ${DATA_ROOT}/media/{<existing movie/tv folders>}  <- Jellyfin library
+#   ${DATA_ROOT}/media/photos                         <- Immich originals
+#   ${APPDATA}  (NVMe)  configs + databases
+#   ${HDD_ROOT} (200G HDD) caches, transcodes, Immich thumbs, swap
+
+name: media
+
+x-common: &common
+  restart: unless-stopped
+  environment: &common-env
+    PUID: ${PUID}
+    PGID: ${PGID}
+    TZ: ${TZ}
+
+services:
+  # ---------------------------------------------------------------- Jellyfin
+  jellyfin:
+    image: jellyfin/jellyfin:${JELLYFIN_VERSION}
+    container_name: jellyfin
+    restart: unless-stopped
+    user: ${PUID}:${PGID}
+    group_add:
+      - "${RENDER_GID}"          # QSV access to /dev/dri/renderD128
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      TZ: ${TZ}
+      JELLYFIN_PublishedServerUrl: http://${VM_IP}:8096
+    volumes:
+      - ${APPDATA}/jellyfin:/config
+      - ${HDD_ROOT}/jellyfin-metadata:/config/metadata              # metadata images on HDD (ops 2026-11-17)
+      - ${HDD_ROOT}/jellyfin-metadata:/var/lib/jellyfin/metadata    # same, at the old nas-pi data path
+      - ${HDD_ROOT}/cache/jellyfin:/cache
+      - ${DATA_ROOT}/media:/data/media:ro
+      - ${DATA_ROOT}/media/trailers:/data/media/trailers
+      # --- migration compat: same dirs again at the OLD native nas-pi paths so
+      # absolute paths stored in the migrated DB/XML resolve unchanged
+      # (keeps item IDs, watch history, images, plugin configs intact).
+      - ${DATA_ROOT}/media:${OLD_JELLYFIN_MEDIA_PATH}:ro
+      - ${APPDATA}/jellyfin:/var/lib/jellyfin
+      - ${APPDATA}/jellyfin/config:/etc/jellyfin
+      - ${HDD_ROOT}/cache/jellyfin:/var/cache/jellyfin
+      - ./bin/yt-dlp:/usr/local/bin/yt-dlp:ro
+      - ./bin/deno:/usr/local/bin/deno:ro
+      - ./ytdlp/yt-dlp.conf:/etc/yt-dlp.conf:ro
+      - ${DATA_ROOT}/media/prerolls/preshow:/data/media/prerolls/preshow
+    ports:
+      - 8096:8096
+      - 7359:7359/udp            # client auto-discovery
+    mem_limit: 2560m
+
+  jellystat-db:
+    image: postgres:15-alpine
+    container_name: jellystat-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${JELLYSTAT_DB_USER}
+      POSTGRES_PASSWORD: ${JELLYSTAT_DB_PASSWORD}
+      POSTGRES_DB: jfstat
+    volumes:
+      - ${APPDATA}/jellystat/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${JELLYSTAT_DB_USER} -d jfstat"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # no published port - only jellystat talks to it
+    mem_limit: 512m
+
+  jellystat:
+    image: cyfershepard/jellystat:latest
+    container_name: jellystat
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${JELLYSTAT_DB_USER}
+      POSTGRES_PASSWORD: ${JELLYSTAT_DB_PASSWORD}
+      POSTGRES_IP: jellystat-db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: jfstat
+      JWT_SECRET: ${JELLYSTAT_JWT_SECRET}
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/jellystat/backup-data:/app/backend/backup-data
+    ports:
+      - 3000:3000
+    depends_on:
+      jellystat-db:
+        condition: service_healthy
+    mem_limit: 512m
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    restart: unless-stopped
+    init: true
+    environment:
+      LOG_LEVEL: info
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/seerr:/app/config
+    ports:
+      - 5055:5055
+    mem_limit: 512m
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
+    mem_limit: 128m
+
+  # ---------------------------------------------------------------- Immich
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
+    container_name: immich_server
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      DB_HOSTNAME: immich-db
+      DB_USERNAME: ${IMMICH_DB_USER}
+      DB_PASSWORD: ${IMMICH_DB_PASSWORD}
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: immich-redis
+      IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
+    devices:
+      - /dev/dri:/dev/dri       # QSV for video transcoding
+    group_add:
+      - "${RENDER_GID}"
+    volumes:
+      # Originals, library, profile, backups -> pool
+      - ${DATA_ROOT}/media/photos:/data
+      # Regenerable derivatives -> 200G HDD
+      - ${HDD_ROOT}/immich/thumbs:/data/thumbs
+      - ${HDD_ROOT}/immich/encoded-video:/data/encoded-video
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - 2283:2283
+    depends_on:
+      immich-redis:
+        condition: service_healthy
+      immich-db:
+        condition: service_healthy
+    mem_limit: 1536m
+
+  immich-redis:
+    image: docker.io/valkey/valkey:9
+    container_name: immich_redis
+    restart: unless-stopped
+    healthcheck:
+      test: redis-cli ping || exit 1
+    mem_limit: 256m
+
+  immich-db:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    container_name: immich_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${IMMICH_DB_USER}
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD}
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - ${APPDATA}/immich/postgres:/var/lib/postgresql/data   # NVMe - never HDD/pool
+    shm_size: 128mb
+    healthcheck:
+      disable: false
+    mem_limit: 1g
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}
+    container_name: immich_machine_learning
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      MACHINE_LEARNING_MODEL_TTL: 300        # unload models after 5 min idle (default, explicit for clarity)
+    volumes:
+      - ${HDD_ROOT}/immich/model-cache:/cache # 200G HDD (regenerable, ~1.7GB of models) - moved by ops 2026-11-17
+    healthcheck:
+      disable: false
+    mem_limit: 3g
+
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    user: "${PUID}:${PGID}"
+    ports:
+      - "4533:4533"
+    environment:
+      ND_SCANSCHEDULE: 1h
+      ND_DEFAULTDOWNSAMPLINGFORMAT: opus
+      ND_ENABLESHARING: "true"
+      ND_LASTFM_APIKEY: ${LASTFM_KEY}
+      ND_LASTFM_SECRET: ${LASTFM_SECRET}
+      ND_AGENTS: audiomuseai,lastfm,deezer
+    volumes:
+      - ${APPDATA}/navidrome:/data
+      - ${DATA_ROOT}/media/music:/music:ro
+    restart: unless-stopped
+
+  beets:
+    image: lscr.io/linuxserver/beets:latest
+    container_name: beets
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/beets:/config
+      - ${DATA_ROOT}/media/music:/music
+      - ${DATA_ROOT}/downloads/music:/downloads
+    restart: unless-stopped
+
+  trailarr:
+    image: nandyalu/trailarr:latest
+    container_name: trailarr
+    environment:
+      - TZ=America/New_York
+      - PUID=${PUID}
+      - PGID=${PGID}
+    volumes:
+      - ${APPDATA}/trailarr:/config
+      - ${DATA_ROOT}:/data
+    group_add:
+      - "${RENDER_GID}"
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - 7889:7889
+    restart: unless-stopped
+
+  maintainerr:
+    image: ghcr.io/maintainerr/maintainerr:latest
+    container_name: maintainerr
+    user: ${PUID}:${PGID}
+    environment:
+      - TZ=America/New_York
+      - NODE_OPTIONS=--max-old-space-size=1024   # rule runs hit the ~256 MB default heap and crashed every 8h (2026-11-25)
+    volumes:
+      - ${APPDATA}/maintainerr:/opt/data
+    ports:
+      - 127.0.0.1:6246:6246   # no auth in Maintainerr: localhost only; UI via ssh -L 6246:localhost:6246 nas-vm
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:6246').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    mem_limit: 1536m
+    restart: unless-stopped
+
+  suggestarr:
+    image: ciuse99/suggestarr:latest
+    container_name: suggestarr
+    environment:
+      - TZ=America/New_York
+      - LOG_LEVEL=info
+      - SUGGESTARR_PORT=5000
+    volumes:
+      - ${APPDATA}/suggestarr:/app/config/config_files
+    ports:
+      - 5000:5000   # SuggestArr UI (LAN)
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:5000')"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    mem_limit: 512m
+    restart: unless-stopped
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
+          gateway: 172.18.0.1
