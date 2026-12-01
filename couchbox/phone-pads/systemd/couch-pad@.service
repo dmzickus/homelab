@@ -1,0 +1,8 @@
+[Unit]
+Description=VirtualGamePad Android slot %i (headless)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/gamescope --backend headless -W 1280 -H 720 -- %h/.local/bin/couch-pad-start %i
+Restart=always
+RestartSec=5

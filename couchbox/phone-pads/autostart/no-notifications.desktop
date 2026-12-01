@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Block notifications
+Exec=kde-inhibit --notifications sleep infinity
+X-KDE-autostart-phase=1

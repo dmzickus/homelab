@@ -1,0 +1,16 @@
+#!/bin/bash
+# couch-pad-scale: keep exactly one free Android pad slot open (slot N = port 7001+N, max 4)
+MAX=4; GRACE=120; idle=0
+port() { echo $((7001+$1)); }
+conn() { [ -n "$(ss -Htn state established "( sport = :$(port $1) )")" ]; }
+up()   { systemctl --user is-active --quiet "couch-pad@$1"; }
+while :; do
+  up 0 || systemctl --user start couch-pad@0
+  top=0; for n in $(seq 1 $((MAX-1))); do up $n && top=$n; done
+  if conn $top && [ $top -lt $((MAX-1)) ]; then
+    echo "slot $top in use -> starting slot $((top+1)) on $(port $((top+1)))"; systemctl --user start "couch-pad@$((top+1))"; idle=0
+  elif [ $top -gt 0 ] && ! conn $top && ! conn $((top-1)); then
+    idle=$((idle+5)); [ $idle -ge $GRACE ] && { echo "slots $((top-1)),$top idle -> stopping slot $top"; systemctl --user stop "couch-pad@$top"; idle=0; }
+  else idle=0; fi
+  sleep 5
+done

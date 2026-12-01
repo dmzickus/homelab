@@ -1,0 +1,11 @@
+[Unit]
+Description=VGamepad server
+After=network-online.target
+
+[Service]
+ExecStart=%h/Applications/vgamepad/usr/lib/vgamepad/server/VGamepad.Server
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

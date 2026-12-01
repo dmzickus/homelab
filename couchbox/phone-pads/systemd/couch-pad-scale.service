@@ -1,0 +1,11 @@
+[Unit]
+Description=Auto-scale VirtualGamePad Android slots (7001-7004)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/couch-pad-scale
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
