@@ -26,6 +26,7 @@ Tailscale connects everything across the two locations. Public-facing services g
   Configs and databases live on NVMe, regenerable caches and thumbnails on a separate HDD, and media on the pool.
 - [`nas-vm/scripts/`](nas-vm/scripts): maintenance jobs: photo backups, a library audit, and a storage budget that rotates unwatched media out automatically
 - [`couchbox/phone-pads/`](couchbox/phone-pads): phone-as-gamepad servers for the couch game box, with headless Android player slots that scale up as people join
+- [`living-room-audio/`](living-room-audio): settings and wiring notes for the thrift-store surround system on the apartment TV ([write-up](https://dylanzickus.com/thrift-surround/))
 - [`deprecated/network-pi/`](deprecated/network-pi): the old Pi-hole + Unbound + Caddy DNS box, kept for reference (see its README for why it was retired)
 - [`tools/`](tools): the script that exports configs from the live hosts with secrets stripped
 
