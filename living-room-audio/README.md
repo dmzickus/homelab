@@ -2,7 +2,7 @@
 
 A thrift-store surround setup for the apartment TV: a **Magnavox MFX 450** receiver ($10) and four vintage speakers ($40). Write-up: [dylanzickus.com/thrift-surround](https://dylanzickus.com/thrift-surround/).
 
-No code yet. These are the working settings, so the setup can be rebuilt or automated later.
+These are the working settings, so the setup can be rebuilt. The receiver's control firmware (ESP32 + ESPHome) lives in [embedded-projects/smart-home/mfx450_remote](https://github.com/dmzickus/embedded-projects/tree/main/smart-home/mfx450_remote).
 
 ## Hardware
 | Part | Notes |
@@ -35,7 +35,18 @@ No code yet. These are the working settings, so the setup can be rebuilt or auto
 - The volume encoder is dirty. Contact cleaner helped, and it needs another round.
 - Maxing the volume tripped the protection circuit once. A power cycle fixed it.
 
-## Planned
-- ESP32 inside the receiver: optocouplers across the front-panel buttons, plus encoder emulation for volume and source, exposed to Home Assistant. That avoids the IR codes I don't have.
-- A Music Assistant player, probably via AirPlay to the TV.
+## Home Assistant control (Dec 2026)
+- An ESP32 inside the receiver injects RC-5 remote codes straight into the IR receiver's output line (no IR LED). HA gets power, TV/CD source, mute and an absolute 0-50 volume. Details and code: [mfx450_remote](https://github.com/dmzickus/embedded-projects/tree/main/smart-home/mfx450_remote).
+- Quirks: source/power keys must be held ~0.5 s; fast separate volume taps get dropped (a real remote too), but its hold auto-repeat is exact (`steps = frames - 4`), so each volume change is one hold.
+- The receiver doesn't report its volume. The ESP tracks it and resyncs (hold to 0, back up) whenever it wakes the receiver.
+
+## Music Assistant
+- Player: **Living Room Speakers** = AirPlay to the Roku TV (TV AirPlay set to "Use password", saved in the MA player settings). The TV's optical out is fixed level, so AirPlay volume does nothing on its own.
+- MA HA plugin exposes the receiver's Power switch and Volume Percent (0-100). On the player: Power control → Power switch, Volume control → Volume Percent, Mute → fake.
+- Starting the player wakes the receiver on TV; standby when the player is turned off; the MA volume slider moves the receiver.
+
+## Still to do
+- Test real playback end to end once the speakers are reconnected (use a Spotify track; library tracks need Navidrome back up in MA).
+- Decide what happens to the TV speakers (Roku audio setting) when the receiver is off.
+- Decide which of this to expose to Alexa.
 - A center speaker and a powered sub.
