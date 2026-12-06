@@ -44,9 +44,14 @@ These are the working settings, so the setup can be rebuilt. The receiver's cont
 - Player: **Living Room Speakers** = AirPlay to the Roku TV (TV AirPlay set to "Use password", saved in the MA player settings). The TV's optical out is fixed level, so AirPlay volume does nothing on its own.
 - MA HA plugin exposes the receiver's Power switch and Volume Percent (0-100). On the player: Power control → Power switch, Volume control → Volume Percent, Mute → fake.
 - Starting the player wakes the receiver on TV; standby when the player is turned off; the MA volume slider moves the receiver.
+- Announce volume strategy: **Do not adjust volume** (each volume change is a slow IR hold).
+- Tested end to end (Dec 2026) with Spotify from standby: playing after ~4 s, at the set volume after ~11 s (the resync acts as a fade-in). The TV's own speakers stay silent with optical out, so no mute automation is needed.
+
+## Alexa
+- **Living Room Speakers** is exposed (on/off, volume, play/pause). The receiver's own switch and volume entities are not.
+
+## Known limitation
+- Front-panel or Flipper use isn't seen by the ESP, so HA's power/volume state is stale until the next command or resync.
 
 ## Still to do
-- Test real playback end to end once the speakers are reconnected (use a Spotify track; library tracks need Navidrome back up in MA).
-- Decide what happens to the TV speakers (Roku audio setting) when the receiver is off.
-- Decide which of this to expose to Alexa.
 - A center speaker and a powered sub.
