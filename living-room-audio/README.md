@@ -33,7 +33,7 @@ These are the working settings, so the setup can be rebuilt. The receiver's cont
 - Surround **off** downmixes everything to the fronts, 5.1 included (display shows `DOWNMIX`).
 - Pro Logic, Hall and the Virtual modes add delay and reverb to the rears. There's no all-channel stereo mode.
 - The volume encoder is dirty. Contact cleaner helped, and it needs another round.
-- Maxing the volume tripped the protection circuit once. A power cycle fixed it.
+- The protection circuit trips above about volume 40. A power cycle fixes it. The ESP caps the volume at 35.
 
 ## Home Assistant control (Dec 2026)
 - An ESP32 inside the receiver injects RC-5 remote codes straight into the IR receiver's output line (no IR LED). HA gets power, TV/CD source, mute and an absolute 0-50 volume. Details and code: [mfx450_remote](https://github.com/dmzickus/embedded-projects/tree/main/smart-home/mfx450_remote).
@@ -42,16 +42,24 @@ These are the working settings, so the setup can be rebuilt. The receiver's cont
 
 ## Music Assistant
 - Player: **Living Room Speakers** = AirPlay to the Roku TV (TV AirPlay set to "Use password", saved in the MA player settings). The TV's optical out is fixed level, so AirPlay volume does nothing on its own.
-- MA HA plugin exposes the receiver's Power switch and Volume Percent (0-100). On the player: Power control → Power switch, Volume control → Volume Percent, Mute → fake.
+- MA HA plugin exposes the receiver's Power switch and Volume Percent (0-100, a percentage of the ESP's Max Volume of 35). On the player: Power control → Power switch, Volume control → Volume Percent, Mute → fake, and "ignore volume" on the AirPlay protocol so the TV's reports don't overwrite the receiver.
+- Spotify Connect plugin enabled for this player, with volume mode **Sync Spotify app volume** so the Spotify slider drives the receiver.
 - Starting the player wakes the receiver on TV; standby when the player is turned off; the MA volume slider moves the receiver.
 - Announce volume strategy: **Do not adjust volume** (each volume change is a slow IR hold).
 - Tested end to end (Dec 2026) with Spotify from standby: playing after ~4 s, at the set volume after ~11 s (the resync acts as a fade-in). The TV's own speakers stay silent with optical out, so no mute automation is needed.
 
+## Home Assistant automations
+- **Living Room Echo Spotify to Speakers:** when the living room Echo starts Spotify, turn the speakers on if needed and transfer playback to the MA Spotify Connect device. If the transfer doesn't take, pause the Echo and play the track through MA with radio mode.
+- **Living Room Speakers mute pauses music:** a mute call while music plays pauses it and undoes the volume-0 mute; unmute while paused resumes.
+- **Living Room receiver idle off:** after 15 min with the receiver on, nothing playing, the TV off and the source on TV, turn the player off (receiver to standby).
+
 ## Alexa
-- **Living Room Speakers** is exposed (on/off, volume, play/pause). The receiver's own switch and volume entities are not.
+- **Living Room Speakers** is exposed (on/off, volume, play/pause, mute). The receiver's own switch and volume entities are not.
+- "Alexa, play X" on the living room Echo starts on the Echo, then moves to the speakers a few seconds later.
 
 ## Known limitation
 - Front-panel or Flipper use isn't seen by the ESP, so HA's power/volume state is stale until the next command or resync.
 
 ## Still to do
 - A center speaker and a powered sub.
+- An Alexa skill that plays straight to the speakers, skipping the Echo.
